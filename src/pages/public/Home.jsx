@@ -29,7 +29,8 @@ const Home = () => {
         ]);
         setOverview(oRes.data);
         setTestimoni(tRes.data);
-        setPaket(pRes.data?.data || []);
+        const paketList = pRes.data?.data || [];
+        setPaket(paketList.filter((p) => p.is_active !== 0 && p.is_active !== false));
       } catch (e) {
         // ignore
       }

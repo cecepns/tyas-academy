@@ -31,7 +31,8 @@ const UserPaketPage = () => {
       setLoading(true);
       try {
         const res = await api.get("/user/paket");
-        setPaket(res.data);
+        const list = Array.isArray(res.data) ? res.data : [];
+        setPaket(list.filter((p) => p.is_active !== 0 && p.is_active !== false));
       } catch {
         show("error", "Gagal memuat paket");
       } finally {

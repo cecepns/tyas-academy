@@ -118,6 +118,7 @@ CREATE TABLE paket (
   durasi_aktif INT NOT NULL DEFAULT 0,
   cover_image VARCHAR(255) NULL,
   fitur_paket MEDIUMTEXT NULL,
+  is_active TINYINT(1) NOT NULL DEFAULT 1,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 

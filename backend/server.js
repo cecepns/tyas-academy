@@ -85,6 +85,24 @@ const pool = mysql.createPool({
   queueLimit: 0,
 });
 
+// Ensure database schema requirements
+const ensureSchema = async () => {
+  try {
+    const [cols] = await pool.query(
+      "SHOW COLUMNS FROM paket LIKE 'is_active'"
+    );
+    if (cols.length === 0) {
+      await pool.query(
+        "ALTER TABLE paket ADD COLUMN is_active TINYINT(1) NOT NULL DEFAULT 1"
+      );
+      console.log("Column is_active successfully added to paket table");
+    }
+  } catch (err) {
+    console.warn("Schema check warning (paket.is_active):", err.message);
+  }
+};
+ensureSchema();
+
 // Helpers
 const generateSlug = (text) => slugify(text || "");
 
@@ -198,19 +216,33 @@ app.post("/api/auth/login", async (req, res) => {
 
 // ---------- GENERIC LIST HANDLER ----------
 
-const listWithSearch = async (req, res, table, searchColumns = []) => {
+const listWithSearch = async (
+  req,
+  res,
+  table,
+  searchColumns = [],
+  extraWhere = "",
+  extraParams = []
+) => {
   const { limit, offset } = buildPagination(req);
   const search = req.query.search || "";
   try {
-    let where = "";
+    const conditions = [];
     const params = [];
     if (search && searchColumns.length) {
       const like = `%${search}%`;
-      where =
-        "WHERE " +
-        searchColumns.map((c) => `${c} LIKE ?`).join(" OR ");
+      conditions.push(
+        "(" + searchColumns.map((c) => `${c} LIKE ?`).join(" OR ") + ")"
+      );
       for (let i = 0; i < searchColumns.length; i++) params.push(like);
     }
+    if (extraWhere) {
+      conditions.push(`(${extraWhere})`);
+      if (Array.isArray(extraParams) && extraParams.length) {
+        params.push(...extraParams);
+      }
+    }
+    const where = conditions.length ? "WHERE " + conditions.join(" AND ") : "";
     const [rows] = await pool.query(
       `SELECT * FROM ${table} ${where} ORDER BY id DESC LIMIT ? OFFSET ?`,
       [...params, limit, offset]
@@ -1167,7 +1199,14 @@ app.delete(
 // ---------- PAKET ----------
 
 app.get("/api/admin/paket", authMiddleware(["admin"]), async (req, res) => {
-  await listWithSearch(req, res, "paket", ["nama_paket", "slug"]);
+  const { status } = req.query;
+  let extraWhere = "";
+  if (status === "active") {
+    extraWhere = "COALESCE(is_active, 1) = 1";
+  } else if (status === "inactive") {
+    extraWhere = "is_active = 0";
+  }
+  await listWithSearch(req, res, "paket", ["nama_paket", "slug"], extraWhere);
 });
 
 app.get("/api/admin/paket/:id", authMiddleware(["admin"]), async (req, res) => {
@@ -1209,6 +1248,7 @@ app.post(
       bimbel_ids,
       materi_ids,
       tryout_ids,
+      is_active,
     } = req.body;
     if (!nama_paket || !harga) {
       return res.status(400).json({ message: "Missing fields" });
@@ -1218,11 +1258,18 @@ app.post(
       const coverPath = req.file
         ? `/uploads-tyasacademy/${req.file.filename}`
         : null;
+      const activeVal =
+        is_active === "0" ||
+        is_active === 0 ||
+        is_active === "false" ||
+        is_active === false
+          ? 0
+          : 1;
       const conn = await pool.getConnection();
       try {
         await conn.beginTransaction();
         const [result] = await conn.query(
-          "INSERT INTO paket (nama_paket, slug, harga, durasi_aktif, cover_image, fitur_paket) VALUES (?, ?, ?, ?, ?, ?)",
+          "INSERT INTO paket (nama_paket, slug, harga, durasi_aktif, cover_image, fitur_paket, is_active) VALUES (?, ?, ?, ?, ?, ?, ?)",
           [
             nama_paket,
             finalSlug,
@@ -1230,6 +1277,7 @@ app.post(
             durasi_aktif || 0,
             coverPath,
             fitur_paket || null,
+            activeVal,
           ]
         );
         const paketId = result.insertId;
@@ -1287,12 +1335,20 @@ app.put(
       bimbel_ids,
       materi_ids,
       tryout_ids,
+      is_active,
     } = req.body;
     if (!nama_paket || !harga) {
       return res.status(400).json({ message: "Missing fields" });
     }
     try {
       const finalSlug = slug || generateSlug(nama_paket);
+      const activeVal =
+        is_active === "0" ||
+        is_active === 0 ||
+        is_active === "false" ||
+        is_active === false
+          ? 0
+          : 1;
       const conn = await pool.getConnection();
       try {
         await conn.beginTransaction();
@@ -1303,6 +1359,7 @@ app.put(
           harga,
           durasi_aktif || 0,
           fitur_paket || null,
+          activeVal,
         ];
         if (req.file) {
           coverClause = ", cover_image = ?";
@@ -1316,7 +1373,7 @@ app.put(
         }
         params.push(id);
         await conn.query(
-          `UPDATE paket SET nama_paket = ?, slug = ?, harga = ?, durasi_aktif = ?, fitur_paket = ?${coverClause} WHERE id = ?`,
+          `UPDATE paket SET nama_paket = ?, slug = ?, harga = ?, durasi_aktif = ?, fitur_paket = ?, is_active = ?${coverClause} WHERE id = ?`,
           params
         );
 
@@ -1357,6 +1414,35 @@ app.put(
       } finally {
         conn.release();
       }
+    } catch (err) {
+      console.error(err);
+      res.status(500).json({ message: "Server error" });
+    }
+  }
+);
+
+app.patch(
+  "/api/admin/paket/:id/status",
+  authMiddleware(["admin"]),
+  async (req, res) => {
+    const { id } = req.params;
+    const { is_active } = req.body;
+    const activeVal =
+      is_active === "0" ||
+      is_active === 0 ||
+      is_active === "false" ||
+      is_active === false
+        ? 0
+        : 1;
+    try {
+      await pool.query("UPDATE paket SET is_active = ? WHERE id = ?", [
+        activeVal,
+        id,
+      ]);
+      res.json({
+        message: "Status paket berhasil diperbarui",
+        is_active: activeVal,
+      });
     } catch (err) {
       console.error(err);
       res.status(500).json({ message: "Server error" });
@@ -1477,7 +1563,13 @@ app.get("/api/public/testimoni", async (req, res) => {
 
 // Public paket list for landing & marketing pages
 app.get("/api/public/paket", async (req, res) => {
-  await listWithSearch(req, res, "paket", ["nama_paket", "slug"]);
+  await listWithSearch(
+    req,
+    res,
+    "paket",
+    ["nama_paket", "slug"],
+    "COALESCE(is_active, 1) = 1"
+  );
 });
 
 // ---------- KODE PROMO ----------
@@ -1710,6 +1802,11 @@ app.post(
         return res.status(404).json({ message: "Paket tidak ditemukan" });
       }
       const paket = paketRows[0];
+      if (paket.is_active === 0) {
+        return res
+          .status(400)
+          .json({ message: "Paket ini sedang nonaktif dan tidak dapat dibeli" });
+      }
       let total = paket.harga;
       let appliedPromo = null;
       if (kode_promo) {
@@ -1925,7 +2022,7 @@ app.post("/api/midtrans/notification/recurring", async (req, res) => {
 app.get("/api/user/paket", async (req, res) => {
   try {
     const [rows] = await pool.query(
-      "SELECT id, nama_paket, slug, harga, durasi_aktif, cover_image, fitur_paket FROM paket ORDER BY id DESC"
+      "SELECT id, nama_paket, slug, harga, durasi_aktif, cover_image, fitur_paket, is_active FROM paket WHERE COALESCE(is_active, 1) = 1 ORDER BY id DESC"
     );
     res.json(rows);
   } catch (err) {

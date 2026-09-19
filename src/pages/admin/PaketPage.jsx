@@ -13,6 +13,7 @@ const PaketPage = () => {
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
   const [loading, setLoading] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [openForm, setOpenForm] = useState(false);
@@ -20,6 +21,7 @@ const PaketPage = () => {
   const [coverFile, setCoverFile] = useState(null);
   const [coverPreview, setCoverPreview] = useState(null);
   const [removeCover, setRemoveCover] = useState(false);
+  const [togglingId, setTogglingId] = useState(null);
   const fileInputRef = useRef(null);
   const [bimbelOptions, setBimbelOptions] = useState([]);
   const [materiOptions, setMateriOptions] = useState([]);
@@ -38,6 +40,7 @@ const PaketPage = () => {
       harga: "",
       durasi_aktif: 0,
       fitur_paket: "",
+      is_active: true,
       bimbel_ids: [],
       materi_ids: [],
       tryout_ids: [],
@@ -52,7 +55,12 @@ const PaketPage = () => {
     setLoading(true);
     try {
       const res = await api.get("/admin/paket", {
-        params: { page, limit, search },
+        params: {
+          page,
+          limit,
+          search,
+          status: statusFilter !== "all" ? statusFilter : undefined,
+        },
       });
       setItems(res.data.data);
       setTotal(res.data.total);
@@ -100,7 +108,7 @@ const PaketPage = () => {
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, search]);
+  }, [page, search, statusFilter]);
 
   const onAdd = () => {
     setEditingId(null);
@@ -114,6 +122,7 @@ const PaketPage = () => {
       harga: "",
       durasi_aktif: 0,
       fitur_paket: "",
+      is_active: true,
       bimbel_ids: [],
       materi_ids: [],
       tryout_ids: [],
@@ -136,6 +145,7 @@ const PaketPage = () => {
         harga: data.harga,
         durasi_aktif: data.durasi_aktif,
         fitur_paket: data.fitur_paket || "",
+        is_active: data.is_active !== 0 && data.is_active !== false,
         bimbel_ids: (data.bimbel || []).map((b) => b.id),
         materi_ids: (data.materi || []).map((m) => m.id),
         tryout_ids: (data.tryout || []).map((t) => t.id),
@@ -143,6 +153,35 @@ const PaketPage = () => {
       setOpenForm(true);
     } catch {
       show("error", "Gagal mengambil detail paket");
+    }
+  };
+
+  const handleToggleStatus = async (item) => {
+    const nextStatus =
+      item.is_active === 0 || item.is_active === false ? 1 : 0;
+    setTogglingId(item.id);
+    try {
+      await api.patch(`/admin/paket/${item.id}/status`, {
+        is_active: nextStatus,
+      });
+      setItems((prev) =>
+        prev.map((it) =>
+          it.id === item.id ? { ...it, is_active: nextStatus } : it
+        )
+      );
+      show(
+        "success",
+        `Paket "${item.nama_paket}" berhasil diubah menjadi ${
+          nextStatus === 1 ? "Aktif" : "Nonaktif"
+        }`
+      );
+    } catch (err) {
+      show(
+        "error",
+        err.response?.data?.message || "Gagal mengubah status paket"
+      );
+    } finally {
+      setTogglingId(null);
     }
   };
 
@@ -154,6 +193,7 @@ const PaketPage = () => {
       formData.append("harga", String(values.harga));
       formData.append("durasi_aktif", String(values.durasi_aktif || 0));
       formData.append("fitur_paket", values.fitur_paket || "");
+      formData.append("is_active", values.is_active ? "1" : "0");
       formData.append("bimbel_ids", JSON.stringify(values.bimbel_ids || []));
       formData.append("materi_ids", JSON.stringify(values.materi_ids || []));
       formData.append("tryout_ids", JSON.stringify(values.tryout_ids || []));
@@ -185,6 +225,7 @@ const PaketPage = () => {
         harga: "",
         durasi_aktif: 0,
         fitur_paket: "",
+        is_active: true,
         bimbel_ids: [],
         materi_ids: [],
         tryout_ids: [],
@@ -230,22 +271,47 @@ const PaketPage = () => {
         </button>
       </div>
 
-      <div className="flex items-center justify-between gap-3 text-sm">
-        <div className="relative w-full max-w-xs">
-          <Search className="w-3 h-3 text-slate-400 absolute left-2 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            placeholder="Cari nama paket / slug..."
-            className="w-full pl-6 pr-2 py-1.5 rounded border border-slate-200 text-xs focus:outline-none focus:ring-1 focus:ring-primary-500"
-            value={search}
-            onChange={(e) => {
-              setPage(1);
-              setSearch(e.target.value);
-            }}
-          />
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="relative w-full sm:w-64">
+            <Search className="w-3 h-3 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              placeholder="Cari nama paket / slug..."
+              className="w-full pl-7 pr-2 py-1.5 rounded border border-slate-200 text-xs focus:outline-none focus:ring-1 focus:ring-primary-500 bg-white"
+              value={search}
+              onChange={(e) => {
+                setPage(1);
+                setSearch(e.target.value);
+              }}
+            />
+          </div>
+          <div className="inline-flex items-center gap-1 bg-slate-100 p-0.5 rounded border border-slate-200 text-xs">
+            {[
+              { key: "all", label: "Semua" },
+              { key: "active", label: "Aktif" },
+              { key: "inactive", label: "Nonaktif" },
+            ].map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => {
+                  setPage(1);
+                  setStatusFilter(tab.key);
+                }}
+                className={`px-2.5 py-1 rounded text-xs font-medium transition ${
+                  statusFilter === tab.key
+                    ? "bg-white text-slate-800 shadow-xs"
+                    : "text-slate-500 hover:text-slate-700"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
-        <p className="text-slate-500">
-          Total: <span className="font-semibold">{total}</span>
+        <p className="text-slate-500 text-xs">
+          Total: <span className="font-semibold text-slate-700">{total}</span>
         </p>
       </div>
 
@@ -263,6 +329,9 @@ const PaketPage = () => {
                 <th className="px-4 py-3 text-left text-slate-600 font-semibold">
                   Durasi Aktif (hari)
                 </th>
+                <th className="px-4 py-3 text-left text-slate-600 font-semibold">
+                  Status
+                </th>
                 <th className="px-4 py-3 text-right text-slate-600 font-semibold">
                   Aksi
                 </th>
@@ -272,7 +341,7 @@ const PaketPage = () => {
               {loading && (
                 <tr>
                   <td
-                    colSpan={4}
+                    colSpan={5}
                     className="px-3 py-4 text-center text-slate-400"
                   >
                     Memuat data...
@@ -282,7 +351,7 @@ const PaketPage = () => {
               {!loading && items.length === 0 && (
                 <tr>
                   <td
-                    colSpan={4}
+                    colSpan={5}
                     className="px-3 py-4 text-center text-slate-400"
                   >
                     Belum ada data.
@@ -292,12 +361,40 @@ const PaketPage = () => {
               {!loading &&
                 items.map((item) => (
                   <tr key={item.id} className="border-t border-slate-50">
-                    <td className="px-4 py-3">{item.nama_paket}</td>
-                    <td className="px-3 py-2 text-slate-500">
+                    <td className="px-4 py-3 font-medium text-slate-800">{item.nama_paket}</td>
+                    <td className="px-3 py-2 text-slate-600">
                       Rp {item.harga?.toLocaleString?.("id-ID") ?? item.harga}
                     </td>
                     <td className="px-3 py-2 text-slate-500">
-                      {item.durasi_aktif}
+                      {item.durasi_aktif === 0
+                        ? "Selamanya"
+                        : `${item.durasi_aktif} hari`}
+                    </td>
+                    <td className="px-4 py-3">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleStatus(item)}
+                        disabled={togglingId === item.id}
+                        title="Klik untuk mengubah status paket"
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium transition cursor-pointer ${
+                          item.is_active !== 0 && item.is_active !== false
+                            ? "bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100"
+                            : "bg-slate-100 text-slate-600 border border-slate-200 hover:bg-slate-200"
+                        } ${
+                          togglingId === item.id ? "opacity-50 pointer-events-none" : ""
+                        }`}
+                      >
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            item.is_active !== 0 && item.is_active !== false
+                              ? "bg-emerald-500"
+                              : "bg-slate-400"
+                          }`}
+                        />
+                        {item.is_active !== 0 && item.is_active !== false
+                          ? "Aktif"
+                          : "Nonaktif"}
+                      </button>
                     </td>
                     <td className="px-3 py-2 text-right">
                       <button
@@ -474,6 +571,24 @@ const PaketPage = () => {
                       </div>
                     )}
                   </div>
+                </div>
+
+                <div className="pt-3 border-t border-slate-200">
+                  <label className="flex items-start gap-2.5 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 w-4 h-4 rounded text-primary-600 focus:ring-primary-500 border-slate-300"
+                      {...register("is_active")}
+                    />
+                    <div>
+                      <span className="text-xs font-semibold text-slate-800">
+                        Status Paket Aktif
+                      </span>
+                      <p className="text-[11px] text-slate-500">
+                        Jika dinonaktifkan, paket tidak akan ditampilkan di halaman depan (Home) dan halaman katalog layanan publik.
+                      </p>
+                    </div>
+                  </label>
                 </div>
               </div>
 

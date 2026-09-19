@@ -62,7 +62,8 @@ const Layanan = () => {
         const res = await api.get("/public/paket", {
           params: { page, limit },
         });
-        setPaket(res.data?.data || []);
+        const paketList = res.data?.data || [];
+        setPaket(paketList.filter((p) => p.is_active !== 0 && p.is_active !== false));
         setTotal(res.data?.total || 0);
       } catch {
         // ignore error di halaman publik
