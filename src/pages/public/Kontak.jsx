@@ -27,13 +27,13 @@ const Kontak = () => {
   return (
     <div className="max-w-4xl mx-auto px-4 py-12 md:py-16">
       <div className="mb-8" data-aos="fade-up">
-        <p className="text-base uppercase tracking-[0.2em] text-primary-500 mb-2">
+        <p className="text-xs md:text-sm font-semibold uppercase tracking-[0.2em] text-primary-600 mb-2">
           Kontak
         </p>
-        <h1 className="text-3xl md:text-4xl font-semibold text-slate-900 mb-3">
+        <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-slate-900 mb-3">
           Hubungi Tim CardioDemy
         </h1>
-        <p className="text-base md:text-lg text-slate-600 leading-relaxed">
+        <p className="text-sm md:text-base text-slate-600 leading-relaxed">
           Jika Anda tertarik mengimplementasikan sistem ini untuk lembaga
           bimbel, atau memiliki pertanyaan seputar fitur, silakan hubungi kami
           melalui form berikut. Pesan akan dikirim ke WhatsApp kami.

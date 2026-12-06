@@ -27,13 +27,13 @@ const Testimoni = () => {
   return (
     <div className="max-w-6xl mx-auto px-4 py-12 md:py-16">
       <div className="max-w-2xl mb-8" data-aos="fade-up">
-        <p className="text-base uppercase tracking-[0.2em] text-primary-500 mb-2">
+        <p className="text-xs md:text-sm font-semibold uppercase tracking-[0.2em] text-primary-600 mb-2">
           Testimoni
         </p>
-        <h1 className="text-3xl md:text-4xl font-semibold text-slate-900 mb-3">
+        <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-slate-900 mb-3">
           Apa Kata Peserta tentang CardioDemy
         </h1>
-        <p className="text-base md:text-lg text-slate-600 leading-relaxed">
+        <p className="text-sm md:text-base text-slate-600 leading-relaxed">
           Testimoni Peserta yang telah mengikuti bimbel, materi, dan tryout
           melalui sistem CardioDemy.
         </p>
@@ -99,15 +99,15 @@ const Testimoni = () => {
                       </div>
                     )}
                     <div className="min-w-0 flex-1">
-                      <p className="text-base font-medium text-slate-800 truncate">
+                      <p className="text-sm md:text-base font-semibold text-slate-900 truncate">
                         {t.nama}
                       </p>
-                      <p className="text-xs md:text-sm text-amber-500">
+                      <p className="text-xs font-medium text-amber-500">
                         Peserta
                       </p>
                     </div>
                   </div>
-                  <p className="text-base text-slate-600 leading-relaxed flex-1 mt-3">
+                  <p className="text-sm text-slate-600 leading-relaxed flex-1 mt-3">
                     {t.testimoni}
                   </p>
                 </div>

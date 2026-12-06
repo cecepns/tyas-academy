@@ -142,10 +142,10 @@ const BimbelPage = () => {
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl md:text-2xl font-semibold text-slate-900">
+          <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-slate-900">
             Manajemen Bimbel
           </h1>
-          <p className="text-base text-slate-500 mt-1">
+          <p className="text-sm md:text-base text-slate-500 mt-1 leading-relaxed">
             Atur judul, slug, deskripsi, cover, link meeting, dan catatan.
           </p>
         </div>

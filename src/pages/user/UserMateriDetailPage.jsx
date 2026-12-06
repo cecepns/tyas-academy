@@ -43,10 +43,10 @@ const UserMateriDetailPage = () => {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-xl md:text-2xl font-semibold text-slate-900">
+        <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-slate-900">
           {materi.judul_materi}
         </h1>
-        <p className="text-base text-slate-500 mt-1">
+        <p className="text-xs md:text-sm text-slate-500 mt-1">
           Materi ini berasal dari paket yang sudah kamu beli.
         </p>
       </div>
@@ -62,12 +62,12 @@ const UserMateriDetailPage = () => {
       )}
 
       {materi.deskripsi && (
-        <p className="text-base text-slate-600 max-w-2xl leading-relaxed">{materi.deskripsi}</p>
+        <p className="text-sm md:text-base text-slate-700 max-w-2xl leading-relaxed">{materi.deskripsi}</p>
       )}
 
       {konten.length > 0 && (
         <div className="space-y-3">
-          <p className="text-sm font-semibold text-slate-800">
+          <p className="text-base font-semibold text-slate-900">
             Konten Materi
           </p>
           <div className="space-y-2 text-sm">

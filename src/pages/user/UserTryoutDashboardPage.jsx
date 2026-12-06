@@ -95,15 +95,15 @@ const UserTryoutDashboardPage = () => {
           </div>
         )}
         <div>
-          <h1 className="text-xl md:text-2xl font-semibold text-slate-900">
+          <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-slate-900">
             {tryout.judul_tryout}
           </h1>
           {tryout.deskripsi && (
-            <p className="text-sm text-slate-600 mt-1 max-w-2xl">
+            <p className="text-sm md:text-base text-slate-600 mt-1.5 max-w-2xl leading-relaxed">
               {tryout.deskripsi}
             </p>
           )}
-          <p className="text-sm text-slate-500 mt-1">
+          <p className="text-xs md:text-sm font-medium text-slate-500 mt-1.5">
             Durasi: {tryout.durasi} menit
           </p>
         </div>
@@ -112,11 +112,11 @@ const UserTryoutDashboardPage = () => {
       {/* Card 1: Total peserta + Mulai tryout */}
       <div className="bg-white border border-slate-100 rounded-2xl shadow-md overflow-hidden">
         <div className="p-5">
-          <div className="flex items-center gap-2 text-slate-700 mb-3">
+          <div className="flex items-center gap-2 text-slate-700 mb-2">
             <Users className="w-5 h-5 text-primary-500" />
-            <span className="font-medium">Total Peserta</span>
+            <span className="text-base md:text-lg font-semibold text-slate-900">Total Peserta</span>
           </div>
-          <p className="text-2xl font-semibold text-slate-900">
+          <p className="text-2xl md:text-3xl font-bold text-slate-900">
             {total_peserta} peserta
           </p>
           <Link
@@ -135,8 +135,8 @@ const UserTryoutDashboardPage = () => {
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div className="flex items-center gap-2 text-slate-700">
               <History className="w-5 h-5 text-primary-500" />
-              <span className="font-semibold text-slate-900">Riwayat Pengerjaan & Pembahasan</span>
-              <span className="text-sm text-slate-500 font-normal">
+              <span className="text-base md:text-lg font-semibold text-slate-900">Riwayat Pengerjaan &amp; Pembahasan</span>
+              <span className="text-xs md:text-sm text-slate-500 font-normal">
                 (Total: {attempts.length} kali)
               </span>
             </div>
@@ -221,7 +221,7 @@ const UserTryoutDashboardPage = () => {
         <div className="p-5">
           <div className="flex items-center gap-2 text-slate-700 mb-3">
             <Trophy className="w-5 h-5 text-primary-500" />
-            <span className="font-semibold text-slate-900">Leaderboard</span>
+            <span className="text-base md:text-lg font-semibold text-slate-900">Leaderboard</span>
           </div>
           {leaderboard.length === 0 ? (
             <p className="text-sm text-slate-500 py-2">
@@ -353,7 +353,7 @@ const UserTryoutDashboardPage = () => {
                       </div>
 
                       <div
-                        className="prose prose-sm max-w-none mb-3 text-slate-800 text-sm leading-relaxed"
+                        className="rich-content mb-3 text-slate-800 text-sm md:text-[15px] leading-relaxed"
                         dangerouslySetInnerHTML={{ __html: d.soal }}
                       />
 
@@ -373,7 +373,7 @@ const UserTryoutDashboardPage = () => {
                             return (
                               <div
                                 key={o.label}
-                                className={`px-3 py-2 rounded-xl text-xs flex items-start gap-2 border ${
+                                className={`px-3 py-2 rounded-xl text-xs sm:text-sm flex items-start gap-2 border ${
                                   isCorrectChoice
                                     ? "bg-emerald-50/80 border-emerald-300 text-emerald-950 font-medium"
                                     : isUserChoice
@@ -385,7 +385,7 @@ const UserTryoutDashboardPage = () => {
                                   {o.label}.
                                 </span>
                                 <div
-                                  className="prose prose-xs max-w-none [&_p]:m-0 [&_p]:inline flex-1"
+                                  className="rich-content rich-content--inline flex-1"
                                   dangerouslySetInnerHTML={{
                                     __html: o.konten,
                                   }}
@@ -441,7 +441,7 @@ const UserTryoutDashboardPage = () => {
                             Pembahasan:
                           </p>
                           <div
-                            className="prose prose-sm max-w-none text-slate-700 text-xs sm:text-sm leading-relaxed"
+                            className="rich-content text-slate-700 text-xs sm:text-sm leading-relaxed"
                             dangerouslySetInnerHTML={{ __html: d.pembahasan }}
                           />
                         </div>

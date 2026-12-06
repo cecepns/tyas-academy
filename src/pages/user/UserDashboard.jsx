@@ -64,10 +64,10 @@ const UserDashboard = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl md:text-2xl font-semibold text-slate-900">
+        <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-slate-900">
           Dashboard Belajar
         </h1>
-        <p className="text-base text-slate-500 mt-1">
+        <p className="text-sm md:text-base text-slate-500 mt-1 leading-relaxed">
           Akses paket, bimbel, materi, tryout, dan riwayat pembahasan yang sudah kamu kerjakan.
         </p>
       </div>
@@ -88,10 +88,10 @@ const UserDashboard = () => {
                 <Icon className="w-6 h-6" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-xs md:text-sm uppercase tracking-wide text-slate-500 font-medium truncate">
+                <p className="text-xs uppercase tracking-wider text-slate-500 font-semibold truncate">
                   {card.label}
                 </p>
-                <p className="text-xl md:text-2xl font-bold text-slate-900 mt-0.5">
+                <p className="text-2xl md:text-3xl font-bold text-slate-900 mt-0.5">
                   {value ?? "-"}
                 </p>
               </div>

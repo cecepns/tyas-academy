@@ -103,10 +103,10 @@ const UsersPage = () => {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-xl md:text-2xl font-semibold text-slate-900">
+          <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-slate-900">
             Manajemen User
           </h1>
-          <p className="text-base text-slate-500 mt-1">
+          <p className="text-sm md:text-base text-slate-500 mt-1 leading-relaxed">
             Kelola akun admin dan user CardioDemy.
           </p>
         </div>

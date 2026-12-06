@@ -32,7 +32,7 @@ const PublicLayout = () => {
               <img src={Logo} alt="CardioDemy" />
             </div>
             <div>
-              <p className="font-semibold text-slate-900">CardioDemy</p>
+              <p className="text-base font-bold tracking-tight text-slate-900">CardioDemy</p>
             </div>
           </Link>
           <nav className="hidden md:flex items-center gap-6 text-sm">

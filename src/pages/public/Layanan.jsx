@@ -82,13 +82,13 @@ const Layanan = () => {
         className="max-w-2xl mb-10"
         data-aos="fade-up"
       >
-        <p className="text-base uppercase tracking-[0.2em] text-primary-500 mb-2">
+        <p className="text-xs md:text-sm font-semibold uppercase tracking-[0.2em] text-primary-600 mb-2">
           Layanan CardioDemy
         </p>
-        <h1 className="text-3xl md:text-4xl font-semibold text-slate-900 mb-3">
+        <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-slate-900 mb-3">
           Ekosistem Belajar Lengkap dalam Satu Sistem
         </h1>
-        <p className="text-base md:text-lg text-slate-600 leading-relaxed">
+        <p className="text-sm md:text-base text-slate-600 leading-relaxed">
           Sistem informasi bimbel online yang mengintegrasikan manajemen user,
           paket, bimbel, materi, bank soal, tryout, transaksi, testimoni, dan
           kode promo dengan tampilan modern dan responsif.
@@ -113,10 +113,10 @@ const Layanan = () => {
                 </div>
               </div>
               <div>
-                <p className="text-base font-semibold text-slate-800">
+                <p className="text-base md:text-lg font-semibold text-slate-900">
                   {item.title}
                 </p>
-                <p className="text-base text-slate-500 mt-1 leading-relaxed">{item.desc}</p>
+                <p className="text-sm text-slate-500 mt-1 leading-relaxed">{item.desc}</p>
               </div>
             </div>
           );
@@ -129,7 +129,7 @@ const Layanan = () => {
         data-aos-delay="120"
       >
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-xl md:text-2xl font-semibold text-slate-900">
+          <h2 className="text-2xl md:text-3xl font-bold tracking-tight text-slate-900">
             Paket Layanan
           </h2>
         </div>
@@ -159,10 +159,10 @@ const Layanan = () => {
                     </div>
                   )}
                   <div className="p-4 flex-1 flex flex-col">
-                    <p className="text-base font-semibold text-slate-900 mb-1">
+                    <p className="text-lg font-semibold text-slate-900 mb-1">
                       {p.nama_paket}
                     </p>
-                    <p className="text-sm text-slate-500 mb-2">
+                    <p className="text-xs font-medium text-slate-500 mb-2">
                       {p.durasi_aktif === 0
                         ? "Akses selamanya"
                         : `Akses ${p.durasi_aktif} hari`}

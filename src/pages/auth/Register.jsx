@@ -38,14 +38,14 @@ const Register = () => {
               className="w-full h-full object-contain"
             />
           </div>
-          <p className="text-[11px] uppercase tracking-[0.25em] text-primary-500">
+          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-primary-600">
             CardioDemy
           </p>
         </div>
-        <h1 className="text-lg font-semibold text-slate-900 mb-1 text-center">
+        <h1 className="text-xl md:text-2xl font-bold tracking-tight text-slate-900 mb-1 text-center">
           Daftar User Baru
         </h1>
-        <p className="text-xs text-slate-500 mb-5 text-center">
+        <p className="text-sm text-slate-500 mb-5 text-center">
           Buat akun untuk mengakses bimbel, materi, dan tryout.
         </p>
         <form className="space-y-4 text-sm" onSubmit={handleSubmit(onSubmit)}>

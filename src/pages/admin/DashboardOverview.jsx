@@ -47,10 +47,10 @@ const DashboardOverview = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl md:text-2xl font-semibold text-slate-900">
+        <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-slate-900">
           Ringkasan Sistem
         </h1>
-        <p className="text-base text-slate-500 mt-1">
+        <p className="text-sm md:text-base text-slate-500 mt-1 leading-relaxed">
           Pantau performa sistem bimbel online CardioDemy secara sekilas.
         </p>
       </div>

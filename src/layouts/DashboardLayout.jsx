@@ -84,7 +84,7 @@ const DashboardLayout = ({ role }) => {
             </div>
             {(!collapsed || mobileOpen) && (
               <div className="min-w-0">
-                <p className="text-base font-semibold text-slate-900 truncate">
+                <p className="text-base font-bold tracking-tight text-slate-900 truncate">
                   CardioDemy
                 </p>
                 <p className="text-xs text-slate-500 capitalize">
@@ -114,7 +114,7 @@ const DashboardLayout = ({ role }) => {
             </button>
           </div>
         </div>
-        <nav className="flex-1 overflow-y-auto px-2 py-4 space-y-1 text-base">
+        <nav className="flex-1 overflow-y-auto px-2 py-4 space-y-1 text-sm">
           {menu.map((item, index) => {
             const Icon = item.icon;
             return (

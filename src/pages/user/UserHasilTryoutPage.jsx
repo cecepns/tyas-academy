@@ -116,10 +116,10 @@ const UserHasilTryoutPage = () => {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl md:text-2xl font-semibold text-slate-900">
-            Hasil & Pembahasan Try Out
+          <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-slate-900">
+            Hasil &amp; Pembahasan Try Out
           </h1>
-          <p className="text-base text-slate-500 mt-1">
+          <p className="text-sm md:text-base text-slate-500 mt-1 leading-relaxed">
             Riwayat pengerjaan tryout kamu tersimpan di sini. Kamu dapat melihat pembahasan kapan saja tanpa harus mengerjakan ulang.
           </p>
         </div>
@@ -533,7 +533,7 @@ const UserHasilTryoutPage = () => {
 
                         {/* Soal Content */}
                         <div
-                          className="prose prose-sm max-w-none mb-4 text-slate-800 text-sm leading-relaxed"
+                          className="rich-content mb-4 text-slate-800 text-sm md:text-[15px] leading-relaxed"
                           dangerouslySetInnerHTML={{ __html: d.soal }}
                         />
 
@@ -553,7 +553,7 @@ const UserHasilTryoutPage = () => {
                               return (
                                 <div
                                   key={o.label}
-                                  className={`px-3 py-2 rounded-xl text-xs flex items-start gap-2 border ${
+                                  className={`px-3 py-2 rounded-xl text-xs sm:text-sm flex items-start gap-2 border ${
                                     isCorrectChoice
                                       ? "bg-emerald-50/80 border-emerald-300 text-emerald-950 font-medium"
                                       : isUserChoice
@@ -565,7 +565,7 @@ const UserHasilTryoutPage = () => {
                                     {o.label}.
                                   </span>
                                   <div
-                                    className="prose prose-xs max-w-none [&_p]:m-0 [&_p]:inline flex-1"
+                                    className="rich-content rich-content--inline flex-1"
                                     dangerouslySetInnerHTML={{
                                       __html: o.konten,
                                     }}
@@ -623,7 +623,7 @@ const UserHasilTryoutPage = () => {
                               Pembahasan Lengkap:
                             </p>
                             <div
-                              className="prose prose-sm max-w-none text-slate-700 text-xs sm:text-sm leading-relaxed"
+                              className="rich-content text-slate-700 text-xs sm:text-sm leading-relaxed"
                               dangerouslySetInnerHTML={{ __html: d.pembahasan }}
                             />
                           </div>

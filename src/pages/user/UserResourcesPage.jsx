@@ -40,10 +40,10 @@ const UserResourcesPage = ({ type }) => {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl md:text-2xl font-semibold text-slate-900">
+          <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-slate-900">
             {titleMap[type]}
           </h1>
-          <p className="text-base text-slate-500 mt-1">
+          <p className="text-sm md:text-base text-slate-500 mt-1 leading-relaxed">
             Daftar {titleMap[type].toLowerCase()} yang bisa kamu akses dari paket
             yang sudah dibeli.
           </p>
@@ -82,7 +82,7 @@ const UserResourcesPage = ({ type }) => {
                 </div>
               )}
               <div className="p-4">
-                <p className="text-base font-semibold text-slate-900">
+                <p className="text-base md:text-lg font-semibold text-slate-900">
                   {b.judul_bimbel}
                 </p>
                 <p className="text-xs md:text-sm text-slate-500 mt-2">
@@ -123,13 +123,13 @@ const UserResourcesPage = ({ type }) => {
                 </div>
               )}
               <div className="p-4">
-                <p className="text-base font-semibold text-slate-900">
+                <p className="text-base md:text-lg font-semibold text-slate-900">
                   {m.judul_materi}
                 </p>
-                <p className="text-xs md:text-sm text-slate-500 mt-1 line-clamp-2">
+                <p className="text-xs md:text-sm text-slate-500 mt-1 line-clamp-2 leading-relaxed">
                   {m.deskripsi}
                 </p>
-                <p className="text-sm text-primary-600 mt-2 font-medium">
+                <p className="text-xs md:text-sm text-primary-600 mt-2.5 font-semibold">
                   Lihat detail materi →
                 </p>
               </div>
@@ -154,13 +154,13 @@ const UserResourcesPage = ({ type }) => {
                 </div>
               )}
               <div className="p-4">
-                <p className="text-base font-semibold text-slate-900">
+                <p className="text-base md:text-lg font-semibold text-slate-900">
                   {t.judul_tryout}
                 </p>
                 <p className="text-xs md:text-sm text-slate-500 mt-1">
                   Durasi: {t.durasi} menit
                 </p>
-                <p className="text-sm text-primary-600 mt-2 font-medium">
+                <p className="text-xs md:text-sm text-primary-600 mt-2.5 font-semibold">
                   Buka detail tryout →
                 </p>
               </div>

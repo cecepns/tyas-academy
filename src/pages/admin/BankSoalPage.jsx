@@ -216,10 +216,10 @@ const BankSoalPage = () => {
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl md:text-2xl font-semibold text-slate-900">
+          <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-slate-900">
             Manajemen Bank Soal
           </h1>
-          <p className="text-base text-slate-500 mt-1">
+          <p className="text-sm md:text-base text-slate-500 mt-1 leading-relaxed">
             Kelola soal, pembahasan, dan opsi jawaban.
           </p>
         </div>
@@ -297,7 +297,7 @@ const BankSoalPage = () => {
                     <td className="px-4 py-3">{item.nama_tipe_soal}</td>
                     <td className="px-4 py-3">
                       <div
-                        className="line-clamp-2 prose prose-xs max-w-none"
+                        className="line-clamp-2 rich-content text-sm text-slate-700"
                         dangerouslySetInnerHTML={{ __html: item.soal }}
                       />
                     </td>

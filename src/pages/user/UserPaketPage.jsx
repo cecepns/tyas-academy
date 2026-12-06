@@ -106,8 +106,8 @@ const UserPaketPage = () => {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-xl md:text-2xl font-semibold text-slate-900">Beli Paket</h1>
-        <p className="text-base text-slate-500 mt-1">
+        <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-slate-900">Beli Paket</h1>
+        <p className="text-sm md:text-base text-slate-500 mt-1 leading-relaxed">
           Pilih paket bimbel, masukkan kode promo, dan lanjutkan ke pembayaran
         </p>
       </div>
@@ -150,7 +150,7 @@ const UserPaketPage = () => {
                         <p className="text-base md:text-lg font-semibold text-slate-900">
                           {p.nama_paket}
                         </p>
-                        <p className="text-xs md:text-sm text-slate-500 mt-0.5">
+                        <p className="text-xs font-medium text-slate-500 mt-0.5">
                           {p.durasi_aktif === 0
                             ? "Akses selamanya"
                             : `Akses ${p.durasi_aktif} hari`}
@@ -172,7 +172,7 @@ const UserPaketPage = () => {
         </div>
 
         <div className="bg-white border border-slate-100 rounded-2xl shadow-md p-5 text-sm space-y-4">
-          <p className="font-semibold text-slate-800 text-base">Ringkasan</p>
+          <p className="font-bold text-slate-900 text-lg">Ringkasan</p>
           {selected ? (
             <>
               {selected.cover_image && (
