@@ -134,9 +134,9 @@ const UserPaketPage = () => {
                     : "border-slate-100 hover:border-primary-200 hover:shadow-lg"
                 }`}
               >
-                <div className="flex items-center gap-4">
+                <div className="flex flex-col sm:flex-row sm:items-start gap-4">
                   {p.cover_image && (
-                    <div className="w-full max-w-44 h-auto rounded-xl overflow-hidden border border-slate-100 bg-slate-50 flex-shrink-0">
+                    <div className="w-full sm:max-w-44 h-auto rounded-xl overflow-hidden border border-slate-100 bg-slate-50 flex-shrink-0">
                       <img
                         src={`${fileBase}${p.cover_image}`}
                         alt={p.nama_paket}
@@ -161,7 +161,7 @@ const UserPaketPage = () => {
                       </p>
                     </div>
                     {p.fitur_paket && (
-                      <div className="mt-2 text-xs md:text-sm text-slate-600 whitespace-pre-line line-clamp-2">
+                      <div className="mt-2.5 text-xs md:text-sm text-slate-600 whitespace-pre-line leading-relaxed">
                         {p.fitur_paket}
                       </div>
                     )}
