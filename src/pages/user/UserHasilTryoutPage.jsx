@@ -326,7 +326,7 @@ const UserHasilTryoutPage = () => {
                     {item.judul_tryout}
                   </h3>
 
-                  <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 mt-2">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 mt-2">
                     <span className="bg-slate-100 px-2.5 py-1 rounded-lg">
                       Skor:{" "}
                       <strong className="text-slate-900">
@@ -341,6 +341,35 @@ const UserHasilTryoutPage = () => {
                       Salah: <strong>{item.incorrect_count ?? 0}</strong>
                     </span>
                   </div>
+                  {Array.isArray(item.breakdown_tipe) &&
+                    item.breakdown_tipe.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                        {item.breakdown_tipe.map((b) => (
+                          <span
+                            key={b.tipe_soal_id || b.nama_tipe_soal}
+                            className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-medium border ${
+                              b.passing_grade > 0
+                                ? b.lulus
+                                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                  : "bg-rose-50 text-rose-700 border-rose-200"
+                                : "bg-slate-50 text-slate-700 border-slate-200"
+                            }`}
+                          >
+                            <span className="font-semibold">
+                              {b.nama_tipe_soal}:
+                            </span>
+                            <span>
+                              {b.score}/{b.max_score}
+                            </span>
+                            {b.passing_grade > 0 && (
+                              <span className="opacity-75">
+                                (PG {b.passing_grade})
+                              </span>
+                            )}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                 </div>
               </div>
 
@@ -407,59 +436,86 @@ const UserHasilTryoutPage = () => {
             </div>
 
             {/* Score Summary in Modal */}
-            <div className="px-4 sm:px-5 py-3 bg-white border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">
-              <div className="flex flex-wrap items-center gap-2 sm:gap-4">
-                <span className="font-semibold text-slate-900">
-                  Skor: {pembahasanDetail.total_score} / {pembahasanDetail.max_score} (
-                  {Number(pembahasanDetail.percentage).toFixed(1)}%)
-                </span>
-                <span
-                  className={`px-2 py-0.5 rounded-full text-xs font-semibold ${pembahasanDetail.lulus
-                      ? "bg-emerald-100 text-emerald-800"
-                      : "bg-rose-100 text-rose-800"
-                    }`}
-                >
-                  {pembahasanDetail.lulus ? "Lulus Passing Grade" : "Belum Lulus"}
-                </span>
-                <span className="text-slate-600">
-                  Benar: <strong className="text-emerald-600">{pembahasanDetail.correct_count ?? 0}</strong> · Salah:{" "}
-                  <strong className="text-rose-600">{pembahasanDetail.incorrect_count ?? 0}</strong>
-                </span>
+            <div className="px-4 sm:px-5 py-3 bg-white border-b border-slate-100 space-y-2.5 text-xs sm:text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2 sm:gap-4">
+                  <span className="font-semibold text-slate-900">
+                    Skor: {pembahasanDetail.total_score} / {pembahasanDetail.max_score} (
+                    {Number(pembahasanDetail.percentage).toFixed(1)}%)
+                  </span>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-xs font-semibold ${pembahasanDetail.lulus
+                        ? "bg-emerald-100 text-emerald-800"
+                        : "bg-rose-100 text-rose-800"
+                      }`}
+                  >
+                    {pembahasanDetail.lulus ? "Lulus Passing Grade" : "Belum Lulus"}
+                  </span>
+                  <span className="text-slate-600">
+                    Benar: <strong className="text-emerald-600">{pembahasanDetail.correct_count ?? 0}</strong> · Salah:{" "}
+                    <strong className="text-rose-600">{pembahasanDetail.incorrect_count ?? 0}</strong>
+                  </span>
+                </div>
+
+                {/* Filter in Modal */}
+                <div className="flex rounded-lg border border-slate-200 p-0.5 bg-slate-50 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setModalFilter("all")}
+                    className={`px-2.5 py-1 rounded-md transition ${modalFilter === "all"
+                        ? "bg-white text-slate-900 shadow-xs font-semibold"
+                        : "text-slate-600 hover:text-slate-900"
+                      }`}
+                  >
+                    Semua
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setModalFilter("benar")}
+                    className={`px-2.5 py-1 rounded-md transition ${modalFilter === "benar"
+                        ? "bg-emerald-600 text-white shadow-xs font-semibold"
+                        : "text-slate-600 hover:text-emerald-700"
+                      }`}
+                  >
+                    Benar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setModalFilter("salah")}
+                    className={`px-2.5 py-1 rounded-md transition ${modalFilter === "salah"
+                        ? "bg-rose-600 text-white shadow-xs font-semibold"
+                        : "text-slate-600 hover:text-rose-700"
+                      }`}
+                  >
+                    Salah
+                  </button>
+                </div>
               </div>
 
-              {/* Filter in Modal */}
-              <div className="flex rounded-lg border border-slate-200 p-0.5 bg-slate-50 text-xs">
-                <button
-                  type="button"
-                  onClick={() => setModalFilter("all")}
-                  className={`px-2.5 py-1 rounded-md transition ${modalFilter === "all"
-                      ? "bg-white text-slate-900 shadow-xs font-semibold"
-                      : "text-slate-600 hover:text-slate-900"
-                    }`}
-                >
-                  Semua
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setModalFilter("benar")}
-                  className={`px-2.5 py-1 rounded-md transition ${modalFilter === "benar"
-                      ? "bg-emerald-600 text-white shadow-xs font-semibold"
-                      : "text-slate-600 hover:text-emerald-700"
-                    }`}
-                >
-                  Benar
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setModalFilter("salah")}
-                  className={`px-2.5 py-1 rounded-md transition ${modalFilter === "salah"
-                      ? "bg-rose-600 text-white shadow-xs font-semibold"
-                      : "text-slate-600 hover:text-rose-700"
-                    }`}
-                >
-                  Salah
-                </button>
-              </div>
+              {Array.isArray(pembahasanDetail.breakdown_tipe) &&
+                pembahasanDetail.breakdown_tipe.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {pembahasanDetail.breakdown_tipe.map((b) => (
+                      <span
+                        key={b.tipe_soal_id || b.nama_tipe_soal}
+                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-medium border ${
+                          b.passing_grade > 0
+                            ? b.lulus
+                              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                              : "bg-rose-50 text-rose-700 border-rose-200"
+                            : "bg-slate-50 text-slate-700 border-slate-200"
+                        }`}
+                      >
+                        <span className="font-semibold">
+                          {b.nama_tipe_soal}:
+                        </span>
+                        <span>
+                          {b.score}/{b.max_score} (PG {b.passing_grade})
+                        </span>
+                      </span>
+                    ))}
+                  </div>
+                )}
             </div>
 
             {/* Modal Questions list */}
@@ -507,9 +563,16 @@ const UserHasilTryoutPage = () => {
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2 mb-2.5">
-                          <span className="font-bold text-slate-800 text-sm">
-                            Soal {idx + 1}
-                          </span>
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold text-slate-800 text-sm">
+                              Soal {idx + 1}
+                            </span>
+                            {d.nama_tipe_soal && (
+                              <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-semibold">
+                                {d.nama_tipe_soal}
+                              </span>
+                            )}
+                          </div>
                           <span
                             className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold ${
                               isBenar

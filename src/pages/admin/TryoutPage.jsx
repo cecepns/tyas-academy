@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import Select from "react-select";
-import { Plus, Search, Pencil, Trash2 } from "lucide-react";
+import { Plus, Search, Pencil, Trash2, ArrowUp, ArrowDown, ArrowUpDown, X } from "lucide-react";
 import api from "../../utils/apiClient";
 import getFileBase from "../../utils/fileBase";
 import { useToast } from "../../components/common/ToastContext";
@@ -20,12 +20,15 @@ const TryoutPage = () => {
   const [deleteId, setDeleteId] = useState(null);
   const [bannerFile, setBannerFile] = useState(null);
   const [bannerPreview, setBannerPreview] = useState(null);
+  const [tipeFilter, setTipeFilter] = useState("all");
 
   const {
     control,
     register,
     handleSubmit,
     reset,
+    watch,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm({
     defaultValues: {
@@ -37,8 +40,100 @@ const TryoutPage = () => {
     },
   });
 
+  const selectedSoalIds = watch("soal_ids") || [];
+
   const limit = 10;
   const fileBase = useMemo(() => getFileBase(), []);
+
+  const bankOptionMap = useMemo(
+    () => new Map(bankOptions.map((o) => [o.value, o])),
+    [bankOptions]
+  );
+
+  const tipeOptions = useMemo(() => {
+    const map = new Map();
+    for (const opt of bankOptions) {
+      if (opt.tipe_soal_id && !map.has(opt.tipe_soal_id)) {
+        map.set(opt.tipe_soal_id, {
+          id: opt.tipe_soal_id,
+          label: opt.nama_tipe_soal || opt.kode_soal || `Tipe #${opt.tipe_soal_id}`,
+        });
+      }
+    }
+    return Array.from(map.values());
+  }, [bankOptions]);
+
+  const filteredBankOptions = useMemo(() => {
+    if (tipeFilter === "all") return bankOptions;
+    return bankOptions.filter((o) => String(o.tipe_soal_id) === String(tipeFilter));
+  }, [bankOptions, tipeFilter]);
+
+  const selectedCountsByTipe = useMemo(() => {
+    const counts = new Map();
+    for (const sid of selectedSoalIds) {
+      const opt = bankOptionMap.get(sid);
+      const label = opt?.nama_tipe_soal || "Lainnya";
+      counts.set(label, (counts.get(label) || 0) + 1);
+    }
+    return Array.from(counts.entries());
+  }, [selectedSoalIds, bankOptionMap]);
+
+  const getTipeRank = (opt) => {
+    const text = `${opt?.nama_tipe_soal || ""} ${opt?.kode_soal || ""}`.toUpperCase();
+    if (text.includes("TWK")) return 0;
+    if (text.includes("TIU")) return 1;
+    if (text.includes("TKP")) return 2;
+    return 3;
+  };
+
+  const sortSelectedBySkd = () => {
+    const sorted = [...selectedSoalIds].sort((a, b) => {
+      const optA = bankOptionMap.get(a);
+      const optB = bankOptionMap.get(b);
+      const rankDiff = getTipeRank(optA) - getTipeRank(optB);
+      if (rankDiff !== 0) return rankDiff;
+      return Number(a) - Number(b);
+    });
+    setValue("soal_ids", sorted, { shouldDirty: true });
+    show("success", "Urutan soal disesuaikan: TWK → TIU → TKP");
+  };
+
+  const sortSelectedByIdAsc = () => {
+    const sorted = [...selectedSoalIds].sort((a, b) => Number(a) - Number(b));
+    setValue("soal_ids", sorted, { shouldDirty: true });
+    show("success", "Urutan soal diurutkan dari yang terlama");
+  };
+
+  const moveSoal = (index, direction) => {
+    const target = index + direction;
+    if (target < 0 || target >= selectedSoalIds.length) return;
+    const next = [...selectedSoalIds];
+    [next[index], next[target]] = [next[target], next[index]];
+    setValue("soal_ids", next, { shouldDirty: true });
+  };
+
+  const removeSoalAt = (idToRemove) => {
+    setValue(
+      "soal_ids",
+      selectedSoalIds.filter((sid) => sid !== idToRemove),
+      { shouldDirty: true }
+    );
+  };
+
+  const appendAllFromFilter = () => {
+    if (tipeFilter === "all") return;
+    const existing = new Set(selectedSoalIds);
+    const toAdd = filteredBankOptions
+      .filter((o) => !existing.has(o.value))
+      .sort((a, b) => Number(a.value) - Number(b.value))
+      .map((o) => o.value);
+    if (toAdd.length === 0) {
+      show("info", "Semua soal pada tipe ini sudah dipilih");
+      return;
+    }
+    setValue("soal_ids", [...selectedSoalIds, ...toAdd], { shouldDirty: true });
+    show("success", `${toAdd.length} soal ditambahkan ke urutan akhir`);
+  };
 
   const loadBankSoal = async () => {
     try {
@@ -55,7 +150,11 @@ const TryoutPage = () => {
             plainText.length > 80 ? `${plainText.slice(0, 80)}...` : plainText;
           return {
             value: b.id,
-            label: `${b.nama_tipe_soal || ""} – ${preview || "Soal #" + b.id}`,
+            label: `[#${b.id}] ${b.nama_tipe_soal || ""} – ${preview || "Soal #" + b.id}`,
+            tipe_soal_id: b.tipe_soal_id,
+            kode_soal: b.kode_soal || "",
+            nama_tipe_soal: b.nama_tipe_soal || "Umum",
+            preview: preview || `Soal #${b.id}`,
           };
         })
       );
@@ -92,6 +191,7 @@ const TryoutPage = () => {
     setEditingId(null);
     setBannerFile(null);
     setBannerPreview(null);
+    setTipeFilter("all");
     reset({
       judul_tryout: "",
       slug: "",
@@ -109,6 +209,7 @@ const TryoutPage = () => {
       setEditingId(id);
       setBannerFile(null);
       setBannerPreview(data.banner_image || null);
+      setTipeFilter("all");
       reset({
         judul_tryout: data.judul_tryout,
         slug: data.slug,
@@ -403,10 +504,35 @@ const TryoutPage = () => {
                 </div>
               </div>
 
-              <div className="border-t border-slate-100 pt-3">
-                <label className="block mb-1 text-slate-700">
-                  List Soal Tryout
-                </label>
+              <div className="border-t border-slate-100 pt-3 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="block text-slate-700 font-medium">
+                    List Soal Tryout
+                  </label>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <select
+                      value={tipeFilter}
+                      onChange={(e) => setTipeFilter(e.target.value)}
+                      className="px-2 py-1 rounded border border-slate-200 text-xs text-slate-700 bg-white focus:outline-none focus:ring-1 focus:ring-primary-500"
+                    >
+                      <option value="all">Semua Tipe Soal</option>
+                      {tipeOptions.map((t) => (
+                        <option key={t.id} value={String(t.id)}>
+                          {t.label}
+                        </option>
+                      ))}
+                    </select>
+                    {tipeFilter !== "all" && (
+                      <button
+                        type="button"
+                        onClick={appendAllFromFilter}
+                        className="px-2.5 py-1 rounded bg-primary-50 border border-primary-200 text-primary-700 hover:bg-primary-100 text-xs font-medium"
+                      >
+                        + Tambah Semua ({filteredBankOptions.length})
+                      </button>
+                    )}
+                  </div>
+                </div>
                 <Controller
                   name="soal_ids"
                   control={control}
@@ -414,22 +540,108 @@ const TryoutPage = () => {
                     <Select
                       {...field}
                       isMulti
-                      options={bankOptions}
-                      placeholder="Pilih soal dari bank soal"
+                      options={filteredBankOptions}
+                      placeholder="Pilih soal dari bank soal (soal baru masuk ke urutan akhir)"
                       classNamePrefix="rs"
                       onChange={(opts) =>
-                        field.onChange(opts.map((o) => o.value))
+                        field.onChange((opts || []).map((o) => o.value))
                       }
-                      value={bankOptions.filter((o) =>
-                        (field.value || []).includes(o.value)
-                      )}
+                      value={(field.value || [])
+                        .map((sid) => bankOptionMap.get(sid))
+                        .filter(Boolean)}
                     />
                   )}
                 />
-                <p className="text-[11px] text-slate-400 mt-1">
-                  Soal yang dipilih akan muncul saat user mengerjakan tryout
-                  ini.
+                <p className="text-[11px] text-slate-400">
+                  Soal baru yang Anda pilih akan ditambahkan ke urutan terakhir. Gunakan tombol urut atau panah di bawah untuk mengatur nomor urut soal.
                 </p>
+
+                {selectedSoalIds.length > 0 && (
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-xs font-semibold text-slate-800">
+                          Urutan Soal ({selectedSoalIds.length} soal):
+                        </span>
+                        {selectedCountsByTipe.map(([label, count]) => (
+                          <span
+                            key={label}
+                            className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[11px] font-medium text-slate-700"
+                          >
+                            {label}: {count}
+                          </span>
+                        ))}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={sortSelectedBySkd}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary-600 text-white hover:bg-primary-700 text-[11px] font-medium"
+                        >
+                          <ArrowUpDown className="w-3 h-3" />
+                          Urutkan TWK → TIU → TKP
+                        </button>
+                        <button
+                          type="button"
+                          onClick={sortSelectedByIdAsc}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 text-[11px] font-medium"
+                        >
+                          Urutkan ID ↑
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="max-h-56 overflow-y-auto space-y-1.5 pr-1">
+                      {selectedSoalIds.map((sid, idx) => {
+                        const opt = bankOptionMap.get(sid);
+                        return (
+                          <div
+                            key={`${sid}-${idx}`}
+                            className="flex items-center gap-2 bg-white border border-slate-200/80 rounded-lg px-2.5 py-1.5 text-xs"
+                          >
+                            <span className="w-7 text-center font-semibold text-primary-700 bg-primary-50 rounded py-0.5 shrink-0">
+                              #{idx + 1}
+                            </span>
+                            <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-medium text-[11px] shrink-0">
+                              {opt?.nama_tipe_soal || "Soal"}
+                            </span>
+                            <span className="flex-1 truncate text-slate-700">
+                              {opt?.preview || `Bank Soal #${sid}`}
+                            </span>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                disabled={idx === 0}
+                                onClick={() => moveSoal(idx, -1)}
+                                className="p-1 rounded border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-30"
+                                title="Naikkan urutan"
+                              >
+                                <ArrowUp className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={idx === selectedSoalIds.length - 1}
+                                onClick={() => moveSoal(idx, 1)}
+                                className="p-1 rounded border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-30"
+                                title="Turunkan urutan"
+                              >
+                                <ArrowDown className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => removeSoalAt(sid)}
+                                className="p-1 rounded border border-red-100 text-red-500 hover:bg-red-50"
+                                title="Hapus dari tryout"
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="flex justify-end gap-2 pt-2">

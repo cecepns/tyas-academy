@@ -437,20 +437,20 @@ app.get(
     try {
       const like = `%${search}%`;
       const [rows] = await pool.query(
-        `SELECT b.*, t.nama_tipe_soal
+        `SELECT b.*, t.kode_soal, t.nama_tipe_soal
          FROM bank_soal b
          LEFT JOIN tipe_soal t ON b.tipe_soal_id = t.id
-         WHERE b.soal LIKE ? OR t.nama_tipe_soal LIKE ?
+         WHERE b.soal LIKE ? OR t.nama_tipe_soal LIKE ? OR t.kode_soal LIKE ?
          ORDER BY b.id DESC
          LIMIT ? OFFSET ?`,
-        [like, like, limit, offset]
+        [like, like, like, limit, offset]
       );
       const [countRows] = await pool.query(
         `SELECT COUNT(*) as total
          FROM bank_soal b
          LEFT JOIN tipe_soal t ON b.tipe_soal_id = t.id
-         WHERE b.soal LIKE ? OR t.nama_tipe_soal LIKE ?`,
-        [like, like]
+         WHERE b.soal LIKE ? OR t.nama_tipe_soal LIKE ? OR t.kode_soal LIKE ?`,
+        [like, like, like]
       );
       res.json({
         data: rows,
@@ -692,12 +692,14 @@ const parseTryoutDetails = (rawDetails) => {
 const getCompleteTryoutDetails = async (tryoutId, rawDetails) => {
   const details = parseTryoutDetails(rawDetails);
 
-  // Fetch all questions for this tryout from database
+  // Fetch all questions for this tryout from database in exact tryout_soal order
   const [soalRows] = await pool.query(
     `SELECT ts.id as ts_id, b.id as bank_soal_id, b.soal, b.pembahasan,
+            b.tipe_soal_id, s.kode_soal, s.nama_tipe_soal, s.passing_grade,
             o.label, o.konten, o.skor, o.benar
      FROM tryout_soal ts
      JOIN bank_soal b ON ts.bank_soal_id = b.id
+     LEFT JOIN tipe_soal s ON b.tipe_soal_id = s.id
      LEFT JOIN opsi_jawaban o ON b.id = o.bank_soal_id
      WHERE ts.tryout_id = ?
      ORDER BY ts.id ASC, o.label ASC`,
@@ -713,6 +715,10 @@ const getCompleteTryoutDetails = async (tryoutId, rawDetails) => {
     if (!perQuestion.has(row.bank_soal_id)) {
       perQuestion.set(row.bank_soal_id, {
         bank_soal_id: row.bank_soal_id,
+        tipe_soal_id: row.tipe_soal_id,
+        kode_soal: row.kode_soal || null,
+        nama_tipe_soal: row.nama_tipe_soal || null,
+        passing_grade: row.passing_grade != null ? Number(row.passing_grade) : 0,
         soal: row.soal,
         pembahasan: row.pembahasan,
         opsi: [],
@@ -724,7 +730,7 @@ const getCompleteTryoutDetails = async (tryoutId, rawDetails) => {
       q.opsi.push({
         label: row.label,
         konten: row.konten,
-        skor: row.skor,
+        skor: Number(row.skor || 0),
         benar: !!row.benar,
       });
       if (row.benar) {
@@ -762,35 +768,111 @@ const getCompleteTryoutDetails = async (tryoutId, rawDetails) => {
       userAnswer = matchedExisting.jawaban_user;
     }
 
+    const normalizedUser = userAnswer ? String(userAnswer).trim().toUpperCase() : null;
+    const chosenOpt = normalizedUser
+      ? q.opsi.find((o) => String(o.label).trim().toUpperCase() === normalizedUser)
+      : null;
+    const maxQuestionScore = q.opsi.reduce(
+      (max, opt) => Math.max(max, Number(opt.skor || 0)),
+      0
+    );
+    const earnedScore = chosenOpt ? Number(chosenOpt.skor || 0) : 0;
+
     index++;
     return {
       bank_soal_id: q.bank_soal_id,
+      tipe_soal_id: q.tipe_soal_id,
+      kode_soal: q.kode_soal,
+      nama_tipe_soal: q.nama_tipe_soal,
+      passing_grade: q.passing_grade,
       soal: q.soal,
       pembahasan:
         q.pembahasan || (matchedExisting ? matchedExisting.pembahasan : null),
       opsi: q.opsi.map((o) => ({
         label: o.label,
         konten: o.konten,
+        skor: o.skor,
       })),
       jawaban_user: userAnswer,
       jawaban_benar:
         q.jawaban_benar || (matchedExisting ? matchedExisting.jawaban_benar : null),
+      skor_user: earnedScore,
+      skor_max: maxQuestionScore,
     };
   });
 
   return completeList;
 };
 
+const buildTryoutTypeBreakdown = (details = []) => {
+  const groups = new Map();
+  for (const item of details || []) {
+    if (!item) continue;
+    const key = item.tipe_soal_id || item.nama_tipe_soal || "umum";
+    if (!groups.has(key)) {
+      groups.set(key, {
+        tipe_soal_id: item.tipe_soal_id || null,
+        kode_soal: item.kode_soal || null,
+        nama_tipe_soal: item.nama_tipe_soal || "Umum",
+        passing_grade: Number(item.passing_grade || 0),
+        total_questions: 0,
+        answered_count: 0,
+        correct_count: 0,
+        incorrect_count: 0,
+        unanswered_count: 0,
+        score: 0,
+        max_score: 0,
+        lulus: false,
+      });
+    }
+    const g = groups.get(key);
+    g.total_questions += 1;
+    const hasAnswer = Boolean(item.jawaban_user);
+    if (hasAnswer) {
+      g.answered_count += 1;
+      const isRight =
+        item.jawaban_benar &&
+        String(item.jawaban_user).trim().toUpperCase() ===
+          String(item.jawaban_benar).trim().toUpperCase();
+      if (isRight) {
+        g.correct_count += 1;
+      } else {
+        g.incorrect_count += 1;
+      }
+    } else {
+      g.unanswered_count += 1;
+    }
+    g.score += Number(item.skor_user || 0);
+    g.max_score += Number(item.skor_max || 0);
+  }
+
+  return Array.from(groups.values()).map((g) => ({
+    ...g,
+    lulus: g.passing_grade > 0 ? g.score >= g.passing_grade : g.score > 0,
+  }));
+};
+
+const evaluateTryoutLulus = (breakdown = [], fallbackTotalScore = 0, fallbackPg = null) => {
+  if (Array.isArray(breakdown) && breakdown.length > 0) {
+    const withPg = breakdown.filter((b) => Number(b.passing_grade || 0) > 0);
+    if (withPg.length > 0) {
+      return withPg.every((b) => Number(b.score || 0) >= Number(b.passing_grade || 0));
+    }
+  }
+  const pg = fallbackPg != null ? Number(fallbackPg) : null;
+  return pg !== null && pg > 0 ? fallbackTotalScore > 0 && fallbackTotalScore >= pg : false;
+};
+
 const getTryoutMaxScore = async (tryoutId) => {
   const [rows] = await pool.query(
-    `SELECT SUM(correct_scores.correct_skor) AS max_score
+    `SELECT SUM(question_scores.max_skor) AS max_score
      FROM (
-       SELECT ts.bank_soal_id, MAX(o.skor) AS correct_skor
+       SELECT ts.bank_soal_id, MAX(o.skor) AS max_skor
        FROM tryout_soal ts
        JOIN opsi_jawaban o ON o.bank_soal_id = ts.bank_soal_id
-       WHERE ts.tryout_id = ? AND o.benar = 1
+       WHERE ts.tryout_id = ?
        GROUP BY ts.bank_soal_id
-     ) AS correct_scores`,
+     ) AS question_scores`,
     [tryoutId]
   );
   return Number(rows?.[0]?.max_score || 0);
@@ -807,10 +889,12 @@ app.get("/api/admin/tryout/:id", authMiddleware(["admin"]), async (req, res) => 
     if (!rows.length) return res.status(404).json({ message: "Not found" });
     const tryout = rows[0];
     const [soal] = await pool.query(
-      `SELECT ts.bank_soal_id, b.soal
+      `SELECT ts.bank_soal_id, b.soal, b.tipe_soal_id, s.kode_soal, s.nama_tipe_soal
        FROM tryout_soal ts
        JOIN bank_soal b ON ts.bank_soal_id = b.id
-       WHERE ts.tryout_id = ?`,
+       LEFT JOIN tipe_soal s ON b.tipe_soal_id = s.id
+       WHERE ts.tryout_id = ?
+       ORDER BY ts.id ASC`,
       [id]
     );
     res.json({ ...tryout, soal: soal });
@@ -2111,6 +2195,34 @@ app.get(
   }
 );
 
+const evaluateAndNormalizeAttempt = async (tryoutId, row, currentMaxScore) => {
+  const details = await getCompleteTryoutDetails(tryoutId, row.details);
+  const summary = buildTryoutAnswerSummary(details);
+  const breakdown_tipe = buildTryoutTypeBreakdown(details);
+  const computedScore = breakdown_tipe.length
+    ? breakdown_tipe.reduce((acc, b) => acc + Number(b.score || 0), 0)
+    : Number(row.total_score || 0);
+  const maxScoreFromBreakdown = breakdown_tipe.reduce(
+    (acc, b) => acc + Number(b.max_score || 0),
+    0
+  );
+  const normalizedMaxScore = currentMaxScore || maxScoreFromBreakdown || Number(row.max_score || 0);
+  const normalizedPercentage = normalizedMaxScore
+    ? (computedScore / normalizedMaxScore) * 100
+    : 0;
+  const isLulus =
+    computedScore > 0 && evaluateTryoutLulus(breakdown_tipe, computedScore, null);
+  return {
+    details,
+    summary,
+    breakdown_tipe,
+    total_score: computedScore,
+    max_score: normalizedMaxScore,
+    percentage: normalizedPercentage.toFixed(2),
+    lulus: Boolean(isLulus),
+  };
+};
+
 // Detail tryout untuk user (soal + opsi, tanpa kunci)
 app.get(
   "/api/user/tryout/:id",
@@ -2132,21 +2244,33 @@ app.get(
         return res.status(404).json({ message: "Tryout tidak ditemukan" });
       }
       const tryout = rows[0];
-      const [[pgRow]] =
-        await pool.query(
-          `SELECT s.passing_grade
-           FROM tryout_soal ts
-           JOIN bank_soal b ON ts.bank_soal_id = b.id
-           JOIN tipe_soal s ON b.tipe_soal_id = s.id
-           WHERE ts.tryout_id = ?
-           LIMIT 1`,
-          [id]
-        );
-      const passingGrade = pgRow?.passing_grade ?? null;
-      const [soalRows] = await pool.query(
-        `SELECT b.id as bank_soal_id, b.soal
+      const [pgRows] = await pool.query(
+        `SELECT s.id as tipe_soal_id, s.kode_soal, s.nama_tipe_soal, s.passing_grade
          FROM tryout_soal ts
          JOIN bank_soal b ON ts.bank_soal_id = b.id
+         JOIN tipe_soal s ON b.tipe_soal_id = s.id
+         WHERE ts.tryout_id = ?
+         GROUP BY s.id, s.kode_soal, s.nama_tipe_soal, s.passing_grade
+         ORDER BY MIN(ts.id) ASC`,
+        [id]
+      );
+      const passingGrades = pgRows.map((p) => ({
+        tipe_soal_id: p.tipe_soal_id,
+        kode_soal: p.kode_soal,
+        nama_tipe_soal: p.nama_tipe_soal,
+        passing_grade: Number(p.passing_grade || 0),
+      }));
+      const passingGrade =
+        passingGrades.length === 1
+          ? passingGrades[0].passing_grade
+          : passingGrades.length > 1
+            ? passingGrades.reduce((acc, p) => acc + p.passing_grade, 0)
+            : null;
+      const [soalRows] = await pool.query(
+        `SELECT b.id as bank_soal_id, b.soal, b.tipe_soal_id, s.kode_soal, s.nama_tipe_soal
+         FROM tryout_soal ts
+         JOIN bank_soal b ON ts.bank_soal_id = b.id
+         LEFT JOIN tipe_soal s ON b.tipe_soal_id = s.id
          WHERE ts.tryout_id = ?
          ORDER BY ts.id ASC`,
         [id]
@@ -2166,6 +2290,9 @@ app.get(
       }
       const soal = soalRows.map((s) => ({
         bank_soal_id: s.bank_soal_id,
+        tipe_soal_id: s.tipe_soal_id,
+        kode_soal: s.kode_soal || null,
+        nama_tipe_soal: s.nama_tipe_soal || null,
         soal: s.soal,
         opsi: opsi
           .filter((o) => o.bank_soal_id === s.bank_soal_id)
@@ -2174,7 +2301,7 @@ app.get(
             konten: o.konten,
           })),
       }));
-      res.json({ ...tryout, soal, passingGrade });
+      res.json({ ...tryout, soal, passingGrade, passingGrades });
     } catch (err) {
       console.error(err);
       res.status(500).json({ message: "Server error" });
@@ -2212,7 +2339,7 @@ app.get(
       const currentMaxScore = await getTryoutMaxScore(id);
 
       const [attempts] = await pool.query(
-        `SELECT id, total_score, lulus, details, created_at
+        `SELECT id, total_score, max_score, lulus, details, created_at
          FROM tryout_hasil
          WHERE tryout_id = ? AND user_id = ?
          ORDER BY created_at DESC`,
@@ -2220,31 +2347,24 @@ app.get(
       );
       const attemptsWithSummary = await Promise.all(
         attempts.map(async (attempt) => {
-          const parsedDetails = await getCompleteTryoutDetails(
+          const evaluated = await evaluateAndNormalizeAttempt(
             id,
-            attempt.details
-          );
-          const summary = buildTryoutAnswerSummary(parsedDetails);
-          const normalizedMaxScore = currentMaxScore;
-          const normalizedPercentage = normalizedMaxScore
-            ? (Number(attempt.total_score || 0) / normalizedMaxScore) * 100
-            : 0;
-          const isLulus = Boolean(
-            attempt.lulus &&
-              Number(attempt.total_score || 0) > 0 &&
-              summary.correctCount > 0
+            attempt,
+            currentMaxScore
           );
           return {
-            ...attempt,
-            lulus: isLulus,
-            details: undefined,
-            max_score: normalizedMaxScore,
-            percentage: normalizedPercentage.toFixed(2),
-            total_questions: summary.totalQuestions,
-            answered_count: summary.answeredCount,
-            correct_count: summary.correctCount,
-            incorrect_count: summary.incorrectCount,
-            unanswered_count: summary.unansweredCount,
+            id: attempt.id,
+            created_at: attempt.created_at,
+            total_score: evaluated.total_score,
+            max_score: evaluated.max_score,
+            percentage: evaluated.percentage,
+            lulus: evaluated.lulus,
+            total_questions: evaluated.summary.totalQuestions,
+            answered_count: evaluated.summary.answeredCount,
+            correct_count: evaluated.summary.correctCount,
+            incorrect_count: evaluated.summary.incorrectCount,
+            unanswered_count: evaluated.summary.unansweredCount,
+            breakdown_tipe: evaluated.breakdown_tipe,
           };
         })
       );
@@ -2278,10 +2398,13 @@ app.get(
           Number(b.percentage) - Number(a.percentage) ||
           Number(b.total_score) - Number(a.total_score)
       );
+      const rankIdx = leaderboard.findIndex((r) => r.user_id === req.user.id);
+      const my_rank = rankIdx >= 0 ? rankIdx + 1 : null;
 
       res.json({
         tryout,
         total_peserta: total_peserta ?? 0,
+        my_rank,
         attempts: attemptsWithSummary,
         leaderboard,
       });
@@ -2310,28 +2433,24 @@ app.get(
       }
       const row = rows[0];
       const currentMaxScore = await getTryoutMaxScore(id);
-      const details = await getCompleteTryoutDetails(id, row.details);
-      const summary = buildTryoutAnswerSummary(details);
-      const normalizedPercentage = currentMaxScore
-        ? (Number(row.total_score || 0) / currentMaxScore) * 100
-        : 0;
-      const isLulus = Boolean(
-        row.lulus &&
-          Number(row.total_score || 0) > 0 &&
-          summary.correctCount > 0
+      const evaluated = await evaluateAndNormalizeAttempt(
+        id,
+        row,
+        currentMaxScore
       );
       res.json({
         id: row.id,
-        total_score: row.total_score,
-        max_score: currentMaxScore,
-        percentage: normalizedPercentage.toFixed(2),
-        lulus: isLulus,
-        total_questions: summary.totalQuestions,
-        answered_count: summary.answeredCount,
-        correct_count: summary.correctCount,
-        incorrect_count: summary.incorrectCount,
-        unanswered_count: summary.unansweredCount,
-        details,
+        total_score: evaluated.total_score,
+        max_score: evaluated.max_score,
+        percentage: evaluated.percentage,
+        lulus: evaluated.lulus,
+        total_questions: evaluated.summary.totalQuestions,
+        answered_count: evaluated.summary.answeredCount,
+        correct_count: evaluated.summary.correctCount,
+        incorrect_count: evaluated.summary.incorrectCount,
+        unanswered_count: evaluated.summary.unansweredCount,
+        breakdown_tipe: evaluated.breakdown_tipe,
+        details: evaluated.details,
         created_at: row.created_at,
       });
     } catch (err) {
@@ -2360,18 +2479,10 @@ app.get(
         rows.map(async (row) => {
           const currentMaxScore =
             (await getTryoutMaxScore(row.tryout_id)) || row.max_score;
-          const parsedDetails = await getCompleteTryoutDetails(
+          const evaluated = await evaluateAndNormalizeAttempt(
             row.tryout_id,
-            row.details
-          );
-          const summary = buildTryoutAnswerSummary(parsedDetails);
-          const normalizedPercentage = currentMaxScore
-            ? (Number(row.total_score || 0) / currentMaxScore) * 100
-            : 0;
-          const isLulus = Boolean(
-            row.lulus &&
-              Number(row.total_score || 0) > 0 &&
-              summary.correctCount > 0
+            row,
+            currentMaxScore
           );
           return {
             id: row.id,
@@ -2379,15 +2490,16 @@ app.get(
             judul_tryout: row.judul_tryout,
             banner_image: row.banner_image,
             durasi: row.durasi,
-            total_score: row.total_score,
-            max_score: currentMaxScore,
-            percentage: normalizedPercentage.toFixed(2),
-            lulus: isLulus,
-            total_questions: summary.totalQuestions,
-            answered_count: summary.answeredCount,
-            correct_count: summary.correctCount,
-            incorrect_count: summary.incorrectCount,
-            unanswered_count: summary.unansweredCount,
+            total_score: evaluated.total_score,
+            max_score: evaluated.max_score,
+            percentage: evaluated.percentage,
+            lulus: evaluated.lulus,
+            total_questions: evaluated.summary.totalQuestions,
+            answered_count: evaluated.summary.answeredCount,
+            correct_count: evaluated.summary.correctCount,
+            incorrect_count: evaluated.summary.incorrectCount,
+            unanswered_count: evaluated.summary.unansweredCount,
+            breakdown_tipe: evaluated.breakdown_tipe,
             created_at: row.created_at,
           };
         })
@@ -2421,18 +2533,10 @@ app.get(
       const row = rows[0];
       const currentMaxScore =
         (await getTryoutMaxScore(row.tryout_id)) || row.max_score;
-      const details = await getCompleteTryoutDetails(
+      const evaluated = await evaluateAndNormalizeAttempt(
         row.tryout_id,
-        row.details
-      );
-      const summary = buildTryoutAnswerSummary(details);
-      const normalizedPercentage = currentMaxScore
-        ? (Number(row.total_score || 0) / currentMaxScore) * 100
-        : 0;
-      const isLulus = Boolean(
-        row.lulus &&
-          Number(row.total_score || 0) > 0 &&
-          summary.correctCount > 0
+        row,
+        currentMaxScore
       );
       res.json({
         id: row.id,
@@ -2440,16 +2544,17 @@ app.get(
         judul_tryout: row.judul_tryout,
         banner_image: row.banner_image,
         durasi: row.durasi,
-        total_score: row.total_score,
-        max_score: currentMaxScore,
-        percentage: normalizedPercentage.toFixed(2),
-        lulus: isLulus,
-        total_questions: summary.totalQuestions,
-        answered_count: summary.answeredCount,
-        correct_count: summary.correctCount,
-        incorrect_count: summary.incorrectCount,
-        unanswered_count: summary.unansweredCount,
-        details,
+        total_score: evaluated.total_score,
+        max_score: evaluated.max_score,
+        percentage: evaluated.percentage,
+        lulus: evaluated.lulus,
+        total_questions: evaluated.summary.totalQuestions,
+        answered_count: evaluated.summary.answeredCount,
+        correct_count: evaluated.summary.correctCount,
+        incorrect_count: evaluated.summary.incorrectCount,
+        unanswered_count: evaluated.summary.unansweredCount,
+        breakdown_tipe: evaluated.breakdown_tipe,
+        details: evaluated.details,
         created_at: row.created_at,
       });
     } catch (err) {
@@ -2459,7 +2564,7 @@ app.get(
   }
 );
 
-// Simplified tryout attempt endpoint with passing grade logic
+// Tryout attempt submit endpoint with per-type passing grade & weighted scoring
 app.post(
   "/api/user/tryout/:id/submit",
   authMiddleware(["user", "admin"]),
@@ -2471,38 +2576,37 @@ app.post(
     }
     try {
       const [tryoutRows] = await pool.query(
-        `SELECT t.*, s.passing_grade
-         FROM tryout t
-         JOIN tryout_soal ts ON t.id = ts.tryout_id
-         JOIN bank_soal b ON ts.bank_soal_id = b.id
-         JOIN tipe_soal s ON b.tipe_soal_id = s.id
-         WHERE t.id = ?
-         LIMIT 1`,
+        `SELECT t.* FROM tryout t WHERE t.id = ? LIMIT 1`,
         [id]
       );
       if (!tryoutRows.length) {
         return res.status(404).json({ message: "Tryout not found" });
       }
-      const passingGrade = tryoutRows[0].passing_grade;
       const [soalRows] = await pool.query(
-        `SELECT b.id as bank_soal_id, b.soal, b.pembahasan,
+        `SELECT ts.id as ts_id, b.id as bank_soal_id, b.soal, b.pembahasan,
+                b.tipe_soal_id, s.kode_soal, s.nama_tipe_soal, s.passing_grade,
                 o.label, o.konten, o.skor, o.benar
          FROM tryout_soal ts
          JOIN bank_soal b ON ts.bank_soal_id = b.id
+         LEFT JOIN tipe_soal s ON b.tipe_soal_id = s.id
          JOIN opsi_jawaban o ON b.id = o.bank_soal_id
-         WHERE ts.tryout_id = ?`,
+         WHERE ts.tryout_id = ?
+         ORDER BY ts.id ASC, o.label ASC`,
         [id]
       );
-      let totalScore = 0;
+      if (!soalRows.length) {
+        return res.status(404).json({ message: "Tryout not found" });
+      }
+
       const perQuestion = new Map();
       for (const row of soalRows) {
-        const userAnswer = answers[row.bank_soal_id];
-        if (userAnswer && userAnswer === row.label && row.benar) {
-          totalScore += row.skor;
-        }
         if (!perQuestion.has(row.bank_soal_id)) {
           perQuestion.set(row.bank_soal_id, {
             bank_soal_id: row.bank_soal_id,
+            tipe_soal_id: row.tipe_soal_id,
+            kode_soal: row.kode_soal || null,
+            nama_tipe_soal: row.nama_tipe_soal || null,
+            passing_grade: row.passing_grade != null ? Number(row.passing_grade) : 0,
             soal: row.soal,
             pembahasan: row.pembahasan,
             opsi: [],
@@ -2512,41 +2616,64 @@ app.post(
         q.opsi.push({
           label: row.label,
           konten: row.konten,
-          skor: row.skor,
+          skor: Number(row.skor || 0),
           benar: !!row.benar,
         });
       }
-      const maxScore = Array.from(perQuestion.values()).reduce((acc, q) => {
-        const correctOption = q.opsi.find((o) => o.benar);
-        if (correctOption) {
-          return acc + Number(correctOption.skor || 0);
-        }
-        // Fallback for malformed data: use highest option score in the question.
-        const maxOptionScore = q.opsi.reduce(
+
+      const details = Array.from(perQuestion.values()).map((q) => {
+        const correct = q.opsi.find((o) => o.benar);
+        const rawUserAnswer = answers[q.bank_soal_id] || null;
+        const normalizedUser = rawUserAnswer
+          ? String(rawUserAnswer).trim().toUpperCase()
+          : null;
+        const chosenOpt = normalizedUser
+          ? q.opsi.find(
+              (o) => String(o.label).trim().toUpperCase() === normalizedUser
+            )
+          : null;
+        const skor_user = chosenOpt ? Number(chosenOpt.skor || 0) : 0;
+        const skor_max = q.opsi.reduce(
           (max, opt) => Math.max(max, Number(opt.skor || 0)),
           0
         );
-        return acc + maxOptionScore;
-      }, 0);
-      const percentage = maxScore ? (totalScore / maxScore) * 100 : 0;
-      const pg = passingGrade != null ? Number(passingGrade) : null;
-      const lulus =
-        pg !== null && pg > 0 ? totalScore > 0 && totalScore >= pg : false;
-      const details = Array.from(perQuestion.values()).map((q) => {
-        const correct = q.opsi.find((o) => o.benar);
         return {
           bank_soal_id: q.bank_soal_id,
+          tipe_soal_id: q.tipe_soal_id,
+          kode_soal: q.kode_soal,
+          nama_tipe_soal: q.nama_tipe_soal,
+          passing_grade: q.passing_grade,
           soal: q.soal,
           pembahasan: q.pembahasan,
           opsi: q.opsi.map((o) => ({
             label: o.label,
             konten: o.konten,
           })),
-          jawaban_user: answers[q.bank_soal_id] || null,
+          jawaban_user: rawUserAnswer,
           jawaban_benar: correct ? correct.label : null,
+          skor_user,
+          skor_max,
         };
       });
+
+      const breakdownTipe = buildTryoutTypeBreakdown(details);
+      const totalScore = breakdownTipe.reduce(
+        (acc, b) => acc + Number(b.score || 0),
+        0
+      );
+      const maxScore = breakdownTipe.reduce(
+        (acc, b) => acc + Number(b.max_score || 0),
+        0
+      );
+      const percentage = maxScore ? (totalScore / maxScore) * 100 : 0;
+      const passingGrade =
+        breakdownTipe.length === 1
+          ? breakdownTipe[0].passing_grade
+          : breakdownTipe.reduce((acc, b) => acc + b.passing_grade, 0);
+      const lulus =
+        totalScore > 0 && evaluateTryoutLulus(breakdownTipe, totalScore, passingGrade);
       const summary = buildTryoutAnswerSummary(details);
+
       await pool.query(
         `INSERT INTO tryout_hasil (user_id, tryout_id, total_score, max_score, percentage, lulus, details)
          VALUES (?, ?, ?, ?, ?, ?, ?)`,
@@ -2571,6 +2698,7 @@ app.post(
         correctCount: summary.correctCount,
         incorrectCount: summary.incorrectCount,
         unansweredCount: summary.unansweredCount,
+        breakdownTipe,
         details,
       });
     } catch (err) {

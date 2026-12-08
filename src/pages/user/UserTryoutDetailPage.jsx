@@ -126,10 +126,19 @@ const UserTryoutDetailPage = () => {
           )}
           <p className="text-xs md:text-sm font-medium text-slate-500 mt-2">
             Durasi pengerjaan: {tryout.durasi} menit
-            {typeof tryout.passingGrade === "number" && (
+            {Array.isArray(tryout.passingGrades) && tryout.passingGrades.length > 1 ? (
               <span className="ml-1.5">
-                · Passing grade: {tryout.passingGrade}
+                · PG:{" "}
+                {tryout.passingGrades
+                  .map((pg) => `${pg.nama_tipe_soal} ${pg.passing_grade}`)
+                  .join(" | ")}
               </span>
+            ) : (
+              typeof tryout.passingGrade === "number" && (
+                <span className="ml-1.5">
+                  · Passing grade: {tryout.passingGrade}
+                </span>
+              )
             )}
           </p>
         </div>
@@ -162,9 +171,16 @@ const UserTryoutDetailPage = () => {
                   className="bg-white border border-slate-100 rounded-2xl shadow-md p-5 md:p-6"
                 >
                   <div className="flex items-center justify-between gap-2 pb-3 mb-4 border-b border-slate-100">
-                    <h2 className="text-base md:text-lg font-bold text-slate-900">
-                      Soal {currentIndex + 1}
-                    </h2>
+                    <div className="flex items-center gap-2.5">
+                      <h2 className="text-base md:text-lg font-bold text-slate-900">
+                        Soal {currentIndex + 1}
+                      </h2>
+                      {s.nama_tipe_soal && (
+                        <span className="px-2.5 py-0.5 rounded-full bg-primary-50 border border-primary-100 text-primary-700 text-xs font-semibold">
+                          {s.nama_tipe_soal}
+                        </span>
+                      )}
+                    </div>
                     <span className="text-xs font-medium text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg">
                       {currentIndex + 1} dari {soal.length}
                     </span>
@@ -304,30 +320,88 @@ const UserTryoutDetailPage = () => {
               ← Ke dashboard tryout
             </Link>
           </div>
-          <div className="bg-white border border-slate-100 rounded-2xl shadow-md p-5 space-y-1.5">
-            <h2 className="text-lg font-bold text-slate-900 mb-2">Hasil Tryout</h2>
-            <p className="text-sm text-slate-600">
-              Benar: <span className="font-semibold text-slate-800">{result.correctCount}</span> dari {result.totalQuestions} soal
-            </p>
-            <p className="text-sm text-slate-600">
-              Salah: <span className="font-semibold text-slate-800">{result.incorrectCount}</span> soal
-            </p>
-            <p className="text-sm text-slate-600">
-              Skor: <span className="font-semibold text-slate-800">{result.totalScore} / {result.maxScore}</span>
-            </p>
-            <p className="text-sm text-slate-600">
-              Persentase: <span className="font-semibold text-slate-800">{result.percentage?.toFixed(2)}%</span>
-            </p>
-            <p className="text-sm text-slate-600">
-              Passing grade: <span className="font-semibold text-slate-800">{result.passingGrade}</span>
-            </p>
-            <p
-              className={`pt-1 text-sm font-bold ${
-                result.lulus ? "text-emerald-600" : "text-rose-600"
-              }`}
-            >
-              {result.lulus ? "Lulus PG" : "Tidak Lulus PG"}
-            </p>
+          <div className="bg-white border border-slate-100 rounded-2xl shadow-md p-5 md:p-6 space-y-5">
+            <div>
+              <h2 className="text-xl md:text-2xl font-bold text-slate-900">
+                Hasil Tryout
+              </h2>
+              <p className="text-sm text-slate-500 mt-1">
+                Hasil tryout kamu adalah sebagai berikut:
+              </p>
+              <p
+                className={`mt-2 text-sm md:text-base font-semibold ${
+                  result.lulus ? "text-emerald-600" : "text-rose-600"
+                }`}
+              >
+                {result.lulus
+                  ? "Selamat, kamu lulus passing grade!"
+                  : "Tetap semangat, kamu belum lulus passing grade."}
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/50 p-4 text-center">
+              <p className="text-sm md:text-base font-bold text-slate-900">
+                {tryout.judul_tryout}
+              </p>
+              <p className="text-lg md:text-xl font-bold text-primary-700 mt-1">
+                {result.totalScore} dari {result.maxScore}
+              </p>
+              <p className="text-xs text-slate-500 mt-1">
+                Persentase: {result.percentage?.toFixed(1)}% · Benar:{" "}
+                {result.correctCount} dari {result.totalQuestions} soal · Salah:{" "}
+                {result.incorrectCount} · Kosong: {result.unansweredCount ?? 0}
+              </p>
+            </div>
+
+            {Array.isArray(result.breakdownTipe) &&
+              result.breakdownTipe.length > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {result.breakdownTipe.map((b) => (
+                    <div
+                      key={b.tipe_soal_id || b.nama_tipe_soal}
+                      className={`rounded-2xl border p-4 text-center transition ${
+                        b.passing_grade > 0
+                          ? b.lulus
+                            ? "border-emerald-200 bg-emerald-50/60"
+                            : "border-rose-200 bg-rose-50/50"
+                          : "border-slate-200 bg-slate-50/70"
+                      }`}
+                    >
+                      <p className="text-sm md:text-base font-bold text-slate-900">
+                        {b.nama_tipe_soal}
+                      </p>
+                      <p className="text-base md:text-lg font-semibold text-slate-800 mt-1">
+                        {b.passing_grade > 0
+                          ? `${b.score} dari ${b.passing_grade}`
+                          : `${b.score} dari ${b.max_score}`}
+                      </p>
+                      <p className="text-xs text-slate-500 mt-1">
+                        Skor maks: {b.max_score} · {b.total_questions} soal
+                      </p>
+                      {b.passing_grade > 0 && (
+                        <span
+                          className={`inline-block mt-2 px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                            b.lulus
+                              ? "bg-emerald-100 text-emerald-700"
+                              : "bg-rose-100 text-rose-700"
+                          }`}
+                        >
+                          {b.lulus ? "Lulus PG" : "Belum PG"}
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+            <div className="flex flex-wrap justify-end gap-2 pt-1">
+              <Link
+                to={`/user/tryout/${id}`}
+                className="px-5 py-2.5 rounded-xl bg-primary-600 text-white text-sm font-semibold hover:bg-primary-700 transition"
+              >
+                Selesai
+              </Link>
+            </div>
           </div>
 
           {Array.isArray(result.details) && result.details.length > 0 && (
@@ -338,9 +412,16 @@ const UserTryoutDetailPage = () => {
                   key={d.bank_soal_id}
                   className="border border-slate-200/80 rounded-xl p-4 bg-slate-50/70"
                 >
-                  <p className="text-base font-semibold text-slate-900 mb-2">
-                    Soal {idx + 1}
-                  </p>
+                  <div className="flex items-center gap-2 mb-2">
+                    <p className="text-base font-semibold text-slate-900">
+                      Soal {idx + 1}
+                    </p>
+                    {d.nama_tipe_soal && (
+                      <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700 text-[11px] font-semibold">
+                        {d.nama_tipe_soal}
+                      </span>
+                    )}
+                  </div>
                   <div
                     className="rich-content text-sm md:text-[15px] text-slate-800 leading-relaxed mb-3"
                     dangerouslySetInnerHTML={{ __html: d.soal }}
