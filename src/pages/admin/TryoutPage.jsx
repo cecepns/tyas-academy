@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import Select from "react-select";
-import { Plus, Search, Pencil, Trash2, ArrowUp, ArrowDown, ArrowUpDown, X } from "lucide-react";
+import { Plus, Search, Pencil, Trash2, ArrowUp, ArrowDown, ArrowUpDown, X, GripVertical } from "lucide-react";
 import api from "../../utils/apiClient";
 import getFileBase from "../../utils/fileBase";
 import { useToast } from "../../components/common/ToastContext";
@@ -21,6 +21,8 @@ const TryoutPage = () => {
   const [bannerFile, setBannerFile] = useState(null);
   const [bannerPreview, setBannerPreview] = useState(null);
   const [tipeFilter, setTipeFilter] = useState("all");
+  const [dragIndex, setDragIndex] = useState(null);
+  const [dragOverIndex, setDragOverIndex] = useState(null);
 
   const {
     control,
@@ -104,12 +106,26 @@ const TryoutPage = () => {
     show("success", "Urutan soal diurutkan dari yang terlama");
   };
 
-  const moveSoal = (index, direction) => {
-    const target = index + direction;
-    if (target < 0 || target >= selectedSoalIds.length) return;
+  const reorderSoal = (fromIndex, toIndex) => {
+    if (
+      fromIndex == null ||
+      toIndex == null ||
+      fromIndex === toIndex ||
+      fromIndex < 0 ||
+      toIndex < 0 ||
+      fromIndex >= selectedSoalIds.length ||
+      toIndex >= selectedSoalIds.length
+    ) {
+      return;
+    }
     const next = [...selectedSoalIds];
-    [next[index], next[target]] = [next[target], next[index]];
+    const [moved] = next.splice(fromIndex, 1);
+    next.splice(toIndex, 0, moved);
     setValue("soal_ids", next, { shouldDirty: true });
+  };
+
+  const moveSoal = (index, direction) => {
+    reorderSoal(index, index + direction);
   };
 
   const removeSoalAt = (idToRemove) => {
@@ -553,7 +569,7 @@ const TryoutPage = () => {
                   )}
                 />
                 <p className="text-[11px] text-slate-400">
-                  Soal baru yang Anda pilih akan ditambahkan ke urutan terakhir. Gunakan tombol urut atau panah di bawah untuk mengatur nomor urut soal.
+                  Soal baru yang Anda pilih akan ditambahkan ke urutan terakhir. Anda bisa drag &amp; drop, memilih nomor urut langsung, atau memakai tombol urut di bawah.
                 </p>
 
                 {selectedSoalIds.length > 0 && (
@@ -591,17 +607,64 @@ const TryoutPage = () => {
                       </div>
                     </div>
 
-                    <div className="max-h-56 overflow-y-auto space-y-1.5 pr-1">
+                    <div className="max-h-64 overflow-y-auto space-y-1.5 pr-1">
                       {selectedSoalIds.map((sid, idx) => {
                         const opt = bankOptionMap.get(sid);
+                        const isDragging = dragIndex === idx;
+                        const isDragOver = dragOverIndex === idx && dragIndex !== idx;
                         return (
                           <div
-                            key={`${sid}-${idx}`}
-                            className="flex items-center gap-2 bg-white border border-slate-200/80 rounded-lg px-2.5 py-1.5 text-xs"
+                            key={sid}
+                            draggable
+                            onDragStart={(e) => {
+                              setDragIndex(idx);
+                              e.dataTransfer.effectAllowed = "move";
+                              e.dataTransfer.setData("text/plain", String(idx));
+                            }}
+                            onDragOver={(e) => {
+                              e.preventDefault();
+                              e.dataTransfer.dropEffect = "move";
+                              if (dragOverIndex !== idx) setDragOverIndex(idx);
+                            }}
+                            onDrop={(e) => {
+                              e.preventDefault();
+                              reorderSoal(dragIndex, idx);
+                              setDragIndex(null);
+                              setDragOverIndex(null);
+                            }}
+                            onDragEnd={() => {
+                              setDragIndex(null);
+                              setDragOverIndex(null);
+                            }}
+                            className={`flex items-center gap-2 bg-white border rounded-lg px-2.5 py-1.5 text-xs transition select-none ${
+                              isDragging
+                                ? "opacity-45 border-primary-300"
+                                : isDragOver
+                                  ? "border-primary-500 ring-2 ring-primary-200 bg-primary-50/40"
+                                  : "border-slate-200/80 hover:border-slate-300"
+                            }`}
                           >
-                            <span className="w-7 text-center font-semibold text-primary-700 bg-primary-50 rounded py-0.5 shrink-0">
-                              #{idx + 1}
+                            <span
+                              className="text-slate-400 hover:text-slate-600 cursor-grab active:cursor-grabbing shrink-0"
+                              title="Geser (drag & drop) untuk ubah urutan"
+                            >
+                              <GripVertical className="w-4 h-4" />
                             </span>
+                            <select
+                              value={idx}
+                              onChange={(e) =>
+                                reorderSoal(idx, Number(e.target.value))
+                              }
+                              aria-label={`Pilih nomor urut untuk soal ${idx + 1}`}
+                              title="Pilih nomor urut"
+                              className="font-semibold text-primary-700 bg-primary-50 border border-primary-200 rounded-md px-1.5 py-0.5 text-xs shrink-0 cursor-pointer focus:outline-none focus:ring-1 focus:ring-primary-500"
+                            >
+                              {selectedSoalIds.map((_, posIdx) => (
+                                <option key={posIdx} value={posIdx}>
+                                  #{posIdx + 1}
+                                </option>
+                              ))}
+                            </select>
                             <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-medium text-[11px] shrink-0">
                               {opt?.nama_tipe_soal || "Soal"}
                             </span>
